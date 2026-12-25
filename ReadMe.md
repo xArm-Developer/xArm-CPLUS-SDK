@@ -11,6 +11,20 @@
 - Protect the arm before unlocking the motor.
 
 ## Update Summary
+- > ### 1.18.3
+  - Fix the RS485 Modbus response length for gripper/linear motor register reads
+  - Fix the bounds overread when sending trajectory filenames
+  - Fix the unit conversion of `get_inverse_kinematics` reference angles and `set_ft_sensor_load_offset` tcp load
+  - Fix report data parsing (`position_aa`, reduced/fence/monitor fields in non-rich report mode, transitional 233/245 report frames)
+  - Add Modbus TCP quantity validation and harden socket connect/recv/send
+  - Fix various initialization, error handling and C# wrapper issues
+
+- > ### 1.18.2
+  - Fix several memory overflow and functional defects
+  - Fix socket send timeout/SIGPIPE and harden report data check
+  - Add `clean_servo_error` interface
+  - Update report data
+
 - > ### 1.18.0/1.18.1 
   - Strengthen the code, fix some hidden bugs, and eliminate security risks.
   - Supports CMake compilation

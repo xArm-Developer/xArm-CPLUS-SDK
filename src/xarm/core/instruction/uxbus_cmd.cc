@@ -84,7 +84,12 @@ int UxbusCmd::_set_nu8(int funcode, unsigned char *datas, int num, std::string f
     set_feedback_key_transid_(feedback_key, trans_id, feedback_type_);
   }
   int ret = _send_modbus_request(funcode, datas, num);
-  if (-1 == ret) { return UXBUS_STATE::ERR_NOTTCP; }
+  if (-1 == ret) {
+    if (need_set_fb && feedback_key != "") {
+      _set_feedback_type_no_lock(feedback_type_);
+    }
+    return UXBUS_STATE::ERR_NOTTCP;
+  }
   int timeout = (funcode != UXBUS_RG::MOTION_EN || (funcode == UXBUS_RG::MOTION_EN && S_TOUT_ >= 5000)) ? S_TOUT_ : 5000;
   ret = _recv_modbus_response(funcode, ret, nullptr, 0, timeout);
   if (need_set_fb && feedback_key != "") {
@@ -157,7 +162,12 @@ int UxbusCmd::_set_nfp32(int funcode, float *datas, int num, std::string feedbac
     set_feedback_key_transid_(feedback_key, trans_id, feedback_type_);
   }
   int ret = _send_modbus_request(funcode, send_data.data(), num * 4);
-  if (-1 == ret) { return UXBUS_STATE::ERR_NOTTCP; }
+  if (-1 == ret) {
+    if (need_set_fb && feedback_key != "") {
+      _set_feedback_type_no_lock(feedback_type_);
+    }
+    return UXBUS_STATE::ERR_NOTTCP;
+  }
   ret = _recv_modbus_response(funcode, ret, nullptr, 0, S_TOUT_);
   if (need_set_fb && feedback_key != "") {
     _set_feedback_type_no_lock(feedback_type_);
@@ -179,7 +189,12 @@ int UxbusCmd::_set_nint32(int funcode, int *datas, int num, std::string feedback
     set_feedback_key_transid_(feedback_key, trans_id, feedback_type_);
   }
   int ret = _send_modbus_request(funcode, send_data.data(), num * 4);
-  if (-1 == ret) { return UXBUS_STATE::ERR_NOTTCP; }
+  if (-1 == ret) {
+    if (need_set_fb && feedback_key != "") {
+      _set_feedback_type_no_lock(feedback_type_);
+    }
+    return UXBUS_STATE::ERR_NOTTCP;
+  }
   ret = _recv_modbus_response(funcode, ret, nullptr, 0, S_TOUT_);
   if (need_set_fb && feedback_key != "") {
     _set_feedback_type_no_lock(feedback_type_);
@@ -242,7 +257,12 @@ int UxbusCmd::_set_nfp32_with_bytes(int funcode, float *tx_data, int tx_num, cha
     set_feedback_key_transid_(feedback_key, trans_id, feedback_type_);
   }
   int ret = _send_modbus_request(funcode, send_data.data(), tx_num * 4 + add_len);
-  if (-1 == ret) { return UXBUS_STATE::ERR_NOTTCP; }
+  if (-1 == ret) {
+    if (need_set_fb && feedback_key != "") {
+      _set_feedback_type_no_lock(feedback_type_);
+    }
+    return UXBUS_STATE::ERR_NOTTCP;
+  }
   ret = _recv_modbus_response(funcode, ret, rx_data, rx_len, timeout);
   if (need_set_fb && feedback_key != "") {
     _set_feedback_type_no_lock(feedback_type_);
@@ -884,7 +904,7 @@ int UxbusCmd::tgpio_addr_r32(int addr, int *value, unsigned char host_id) {
 }
 
 int UxbusCmd::tgpio_get_digital(int *io0, int *io1, int *io2, int *io3, int *io4) {
-  int tmp;
+  int tmp = 0;
   int ret = tgpio_addr_r16(SERVO3_RG::DIGITAL_IN, &tmp);
 
   *io0 = tmp & 0x0001;
@@ -945,14 +965,14 @@ int UxbusCmd::tgpio_set_digital(int ionum, int value, int sync) {
 }
 
 int UxbusCmd::tgpio_get_analog1(float * value) {
-  int tmp;
+  int tmp = 0;
   int ret = tgpio_addr_r16(SERVO3_RG::ANALOG_IO1, &tmp);
   *value = (float)(tmp * 3.3 / 4095.0);
   return ret;
 }
 
 int UxbusCmd::tgpio_get_analog2(float * value) {
-  int tmp;
+  int tmp = 0;
   int ret = tgpio_addr_r16(SERVO3_RG::ANALOG_IO2, &tmp);
   *value = (float)(tmp * 3.3 / 4095.0);
   return ret;
@@ -984,6 +1004,7 @@ int UxbusCmd::set_modbus_baudrate(int baud) {
 }
 
 int UxbusCmd::tgpio_set_modbus(unsigned char *modbus_t, int len_t, unsigned char *rx_data, int rx_len, unsigned char host_id, float limit_sec, bool is_transparent_transmission) {
+  if (modbus_t == nullptr || len_t <= 0 || len_t > 60000 || rx_len < 0) return UXBUS_STATE::ERR_PARAM;
   std::vector<unsigned char> txdata(len_t + 1, 0);
   txdata[0] = host_id;
   for (int i = 0; i < len_t; i++) { txdata[i + 1] = modbus_t[i]; }
@@ -1006,6 +1027,7 @@ int UxbusCmd::tgpio_set_modbus(unsigned char *modbus_t, int len_t, unsigned char
 }
 
 int UxbusCmd::gripper_modbus_w16s(int addr, int value, int count) {
+  if (count != 1 && count != 2) return UXBUS_STATE::ERR_PARAM;
   unsigned char txdata[11] = {0};
   unsigned char rx_data[254] = {0};
   txdata[0] = UXBUS_CONF::GRIPPER_ID;
@@ -1028,8 +1050,9 @@ int UxbusCmd::gripper_modbus_r16s(int addr, int count, unsigned char *rx_data) {
   txdata[1] = 0x03;
   bin16_to_8(addr, &txdata[2]);
   bin16_to_8(count, &txdata[4]);
-  // response of reading holding registers: unit_id + funcode + byte_count + 2 * count
-  int ret = tgpio_set_modbus_func(txdata, 6, rx_data, 3 + count * 2, UXBUS_CONF::ROBOT_RS485_HOST_ID, 0.0, false);
+  if (count <= 0 || count > 125) return UXBUS_STATE::ERR_PARAM;
+  // response payload: host_id + unit_id + funcode + byte_count + 2 * count
+  int ret = tgpio_set_modbus_func(txdata, 6, rx_data, 4 + count * 2, UXBUS_CONF::ROBOT_RS485_HOST_ID, 0.0, false);
   return ret;
 }
 
@@ -1730,14 +1753,17 @@ int UxbusCmd::linear_motor_modbus_r16s(int addr, unsigned char *rx_data, int len
   txdata[1] = fcode;
   bin16_to_8(addr, &txdata[2]);
   bin16_to_8(len, &txdata[4]);
-  // response: unit_id + funcode + byte_count + 2 * len for read (0x03/0x04), 6 bytes echo otherwise
-  int rx_cap = (fcode == 0x03 || fcode == 0x04) ? (3 + len * 2) : 6;
+  if (len <= 0 || len > 125) return UXBUS_STATE::ERR_PARAM;
+  // response payload: host_id + unit_id + funcode + byte_count + 2 * len for read (0x03/0x04),
+  // host_id + unit_id + funcode + addr(2) + count(2) = 7 bytes echo otherwise
+  int rx_cap = (fcode == 0x03 || fcode == 0x04) ? (4 + len * 2) : 7;
   int ret = tgpio_set_modbus_func(txdata, 6, rx_data, rx_cap, UXBUS_CONF::CONTROL_BOX_RS485_HOST_ID, (float)0.001, false);
   return ret;
 }
 
 int UxbusCmd::linear_motor_modbus_w16s(int addr, unsigned char *send_data, int len, unsigned char *rx_data)
 {
+  if (len <= 0 || len > 125) return UXBUS_STATE::ERR_PARAM;
   std::vector<unsigned char> txdata(7 + len * 2, 0);
   txdata[0] = UXBUS_CONF::LINEAR_MOTOR_ID;
   txdata[1] = 0x10;
@@ -1745,8 +1771,8 @@ int UxbusCmd::linear_motor_modbus_w16s(int addr, unsigned char *send_data, int l
   bin16_to_8(len, txdata.data() + 4);
   txdata[6] = len * 2;
   memcpy(txdata.data() + 7, send_data, len * 2);
-  // response of writing multiple registers: unit_id + funcode + addr(2) + count(2)
-  int ret = tgpio_set_modbus_func(txdata.data(), len * 2 + 7, rx_data, 6, UXBUS_CONF::CONTROL_BOX_RS485_HOST_ID, (float)0.001, false);
+  // response of writing multiple registers: host_id + unit_id + funcode + addr(2) + count(2)
+  int ret = tgpio_set_modbus_func(txdata.data(), len * 2 + 7, rx_data, 7, UXBUS_CONF::CONTROL_BOX_RS485_HOST_ID, (float)0.001, false);
   return ret;
 }
 

@@ -187,6 +187,7 @@ int UxbusCmdTcp::_standard_modbus_tcp_request(unsigned char *pdu_data, int pdu_l
 
 int UxbusCmdTcp::_read_bits(unsigned short addr, unsigned short quantity, unsigned char *bits, unsigned char funcode)
 {
+  if (quantity < 1 || quantity > 2000) return UXBUS_STATE::ERR_PARAM;
   unsigned char pdu[5] = {0};
   pdu[0] = funcode;
   bin16_to_8(addr, &pdu[1]);
@@ -204,6 +205,7 @@ int UxbusCmdTcp::_read_bits(unsigned short addr, unsigned short quantity, unsign
 
 int UxbusCmdTcp::_read_registers(unsigned short addr, unsigned short quantity, int *regs, unsigned char funcode, bool is_signed)
 {
+  if (quantity < 1 || quantity > 125) return UXBUS_STATE::ERR_PARAM;
   unsigned char pdu[5] = {0};
   pdu[0] = funcode;
   bin16_to_8(addr, &pdu[1]);
@@ -267,12 +269,13 @@ int UxbusCmdTcp::write_single_holding_register(unsigned short addr, int reg_val)
 
 int UxbusCmdTcp::write_multiple_coil_bits(unsigned short addr, unsigned short quantity, unsigned char *bits)
 {
-  unsigned char data_len = (quantity + 7) / 8;
+  if (quantity < 1 || quantity > 1968) return UXBUS_STATE::ERR_PARAM;
+  int data_len = (quantity + 7) / 8;
   std::vector<unsigned char> pdu(6 + data_len, 0);
   pdu[0] = 0x0F;
   bin16_to_8(addr, &pdu[1]);
   bin16_to_8(quantity, &pdu[3]);
-  pdu[5] = data_len;
+  pdu[5] = (unsigned char)data_len;
   for (size_t i = 0; i < quantity; i++) {
     if (bits[i])
       pdu[6 + i / 8] |= (1 << (i % 8));
@@ -284,11 +287,12 @@ int UxbusCmdTcp::write_multiple_coil_bits(unsigned short addr, unsigned short qu
 
 int UxbusCmdTcp::write_multiple_holding_registers(unsigned short addr, unsigned short quantity, int *regs)
 {
+  if (quantity < 1 || quantity > 123) return UXBUS_STATE::ERR_PARAM;
   std::vector<unsigned char> pdu(6 + quantity * 2, 0);
   pdu[0] = 0x10;
   bin16_to_8(addr, &pdu[1]);
   bin16_to_8(quantity, &pdu[3]);
-  pdu[5] = quantity * 2;
+  pdu[5] = (unsigned char)(quantity * 2);
   for (size_t i = 0; i < quantity; i++) {
     bin16_to_8(regs[i], &pdu[6 + i * 2]);
   }
@@ -310,6 +314,7 @@ int UxbusCmdTcp::mask_write_holding_register(unsigned short addr, unsigned short
 
 int UxbusCmdTcp::write_and_read_holding_registers(unsigned short r_addr, unsigned short r_quantity, int *r_regs, unsigned short w_addr, unsigned short w_quantity, int *w_regs, bool is_signed)
 {
+  if (r_quantity < 1 || r_quantity > 125 || w_quantity < 1 || w_quantity > 121) return UXBUS_STATE::ERR_PARAM;
   std::vector<unsigned char> pdu(10 + w_quantity * 2, 0);
   pdu[0] = 0x17;
   bin16_to_8(r_addr, pdu.data() + 1);

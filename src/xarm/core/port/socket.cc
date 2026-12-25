@@ -82,12 +82,17 @@ void SocketPort::recv_report_proc(void) {
 
   bool debug = false; // log the debug msg
 
-  int sockfd = sockfd_;
+  int sockfd = sockfd_.load();
 
   while (state_ == 0)
   {
-    num = recv(sockfd_, (char *)(recv_data.data() + 4 + data_num), (size == 0 ? 4 : size) - data_num, 0);
+    num = recv(sockfd, (char *)(recv_data.data() + 4 + data_num), (size == 0 ? 4 : size) - data_num, 0);
     if (num <= 0) {
+      if (num == 0) {
+        // orderly shutdown by peer: do not rely on stale errno/WSAGetLastError
+        disconnect();
+        break;
+      }
       if (is_ignore_errno(sockfd, sin_port_)) {
         continue;
       }
@@ -201,12 +206,17 @@ void SocketPort::recv_proc(void) {
   int buf_len = 0;
   int buf_offset = 0;
   int buf_size = que_maxlen * 2;
-  int sockfd = sockfd_;
+  int sockfd = sockfd_.load();
   std::vector<unsigned char> recv_buf(buf_size, 0);
   std::vector<unsigned char> recv_data(que_maxlen, 0);
   while (state_ == 0) {
-    num = recv(sockfd_, (char *)(recv_buf.data() + buf_len), buf_size - buf_len, 0);
+    num = recv(sockfd, (char *)(recv_buf.data() + buf_len), buf_size - buf_len, 0);
     if (num <= 0) {
+      if (num == 0) {
+        // orderly shutdown by peer: do not rely on stale errno/WSAGetLastError
+        disconnect();
+        break;
+      }
       if (is_ignore_errno(sockfd, sin_port_)) {
         continue;
       }
@@ -300,10 +310,16 @@ void SocketPort::_join_recv_thread() {
 
 int SocketPort::connect()
 {
+  std::unique_lock<std::mutex> connect_lock(connect_mutex_);
+  if (state_.load(std::memory_order_acquire) == 0) return 1;
+
+  // Join the previous recv thread without holding conn_mutex_: its exit path may call
+  // disconnect(), which acquires conn_mutex_. Holding the lock here would deadlock.
+  _join_recv_thread();
+
   std::unique_lock<std::mutex> lock(conn_mutex_);
   if (state_.load(std::memory_order_acquire) == 0) return 1;
 
-  _join_recv_thread();
   int new_fd = socket_init((char *)" ", 0, 0);
   if (new_fd == -1) {
     return -1;
@@ -313,13 +329,12 @@ int SocketPort::connect()
     close(new_fd);
     return -2;
   }
-  sockfd_ = new_fd;
-  state_.store(0, std::memory_order_release);
+  sockfd_.store(new_fd, std::memory_order_release);
   if (rx_que_ == nullptr)
     rx_que_ = std::make_shared<QueueMemcpy>(que_num_, que_maxlen);
   if (feedback_que_num_ > 0 && feedback_que_ == nullptr)
     feedback_que_ = std::make_shared<QueueMemcpy>(feedback_que_num_, feedback_que_maxlen_);
-  state_ = 0;
+  state_.store(0, std::memory_order_release);
   flush();
   thread_id_ = std::thread(recv_proc_, this);
   // thread_id_.detach();
@@ -332,8 +347,7 @@ void SocketPort::disconnect()
   {
     std::unique_lock<std::mutex> lock(conn_mutex_);
     state_.store(-1, std::memory_order_release);
-    fd = sockfd_;
-    sockfd_ = -1;
+    fd = sockfd_.exchange(-1);
   }
   if (fd != -1) {
     shutdown_socket(fd);
@@ -348,16 +362,23 @@ bool SocketPort::is_connected()
 
 int SocketPort::is_ok(void) { return state_; }
 
-void SocketPort::flush(void) { rx_que_->flush(); }
+void SocketPort::flush(void) { if (rx_que_) rx_que_->flush(); }
 
 int SocketPort::read_frame(unsigned char *data) {
-  if (state_ != 0) { return -1; }
+  if (state_ != 0 || rx_que_ == nullptr) { return -1; }
   return rx_que_->pop(data);
 }
 
 int SocketPort::write_frame(unsigned char *data, int len) {
-  int ret = socket_send_data(sockfd_, data, len);
-  return ret;
+  int fd = sockfd_.load();
+  if (fd < 0 || data == nullptr || len <= 0) return -1;
+  int sent = 0;
+  while (sent < len) {
+    int ret = socket_send_data(fd, data + sent, len - sent);
+    if (ret <= 0) return -1;
+    sent += ret;
+  }
+  return sent;
 }
 
 void SocketPort::close_port(void) {

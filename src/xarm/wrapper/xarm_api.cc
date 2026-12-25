@@ -118,6 +118,8 @@ void XArmAPI::_init(void) {
   std::fill(angles, angles + 7, 0);
   std::fill(last_used_angles, last_used_angles + 7, 0);
   std::fill(tcp_offset, tcp_offset + 6, 0);
+  memset(version, 0, sizeof(version));
+  memset(sn, 0, sizeof(sn));
   if (default_is_radian) {
     joint_speed_limit[0] = min_joint_speed_;
     joint_speed_limit[1] = max_joint_speed_;
@@ -155,7 +157,6 @@ void XArmAPI::_init(void) {
   collision_sensitivity = 0;
   teach_sensitivity = 0;
   device_type = 7;
-  axis = 7;
   master_id = 0;
   slave_id = 0;
   motor_tid = 0;
@@ -186,6 +187,8 @@ void XArmAPI::_init(void) {
 
   xarm_gripper_is_enabled_ = false;
   bio_gripper_is_enabled_ = false;
+  bio_gripper_speed_ = 0;
+  bio_gripper_force_ = 0;
   robotiq_is_activated_ = false;
   last_report_time_ = get_system_time();
   max_report_interval_ = 0;
@@ -685,6 +688,11 @@ void XArmAPI::disconnect(void) {
   if (ser) ser->disconnect();
   if (rich) rich->disconnect();
   if (report && report != rich) report->disconnect();
+  {
+    // wake up threads blocked in _wait_until_not_pause (the predicate checks is_connected())
+    std::lock_guard<std::mutex> locker(mutex_);
+    cond_.notify_all();
+  }
 
   if (feedback_thread_.joinable()) feedback_thread_.join();
   if (report_thread_.joinable()) report_thread_.join();
@@ -706,6 +714,10 @@ void XArmAPI::_request_shutdown_from_report_thread() {
   is_shutdown_ = true;
   auto tcp = stream_tcp_;
   if (tcp) tcp->disconnect();
+  {
+    std::lock_guard<std::mutex> locker(mutex_);
+    cond_.notify_all();
+  }
 }
 
 int XArmAPI::set_timeout(fp32 timeout) {
@@ -829,7 +841,7 @@ int XArmAPI::get_joint_states(fp32 jposition[7], fp32 velocity[7], fp32 effort[7
     for (int i = 0; i < 7; i++) {
       if (!default_is_radian) {
         jposition[i] = to_degree(jposition[i]);
-        if (count >= 2)
+        if (count >= 2 && velocity != nullptr)
           velocity[i] = to_degree(velocity[i]);
       }
     }
@@ -1015,6 +1027,12 @@ int XArmAPI::_wait_feedback(fp32 timeout, int trans_id, int *feedback_code) {
     locker.unlock();
     sleep_milliseconds(50);
   }
+  if (trans_id != -1) {
+    std::lock_guard<std::mutex> locker(fb_mutex_);
+    // drop both maps so a late feedback frame cannot re-insert a stale result
+    fb_transid_result_map_.erase(trans_id);
+    fb_transid_type_map_.erase(trans_id);
+  }
   return API_CODE::WAIT_FINISH_TIMEOUT;
 }
 
@@ -1095,7 +1113,7 @@ int XArmAPI::get_inverse_kinematics(fp32 source_pose[6], fp32 target_angles[7], 
     if (ref_angles != nullptr) {
       fp32 ref_joints[7] = {0};
       for (int i = 0; i < 7; i++) {
-        ref_joints[i] = (float)(default_is_radian ? ref_angles[i] : to_degree(ref_angles[i]));
+        ref_joints[i] = (float)(default_is_radian ? ref_angles[i] : to_radian(ref_angles[i]));
       }
       ret = core->get_ik(pose, angs, limited, ref_joints);
     }

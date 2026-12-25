@@ -50,8 +50,9 @@ private:
   int que_num_;
 
   mutable std::mutex conn_mutex_;
+  std::mutex connect_mutex_;
   std::atomic<int> state_{-1};
-  int sockfd_;
+  std::atomic<int> sockfd_{-1};
   
   int feedback_que_num_;
   int feedback_que_maxlen_;

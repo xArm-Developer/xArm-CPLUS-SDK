@@ -42,7 +42,7 @@
 #define RAD_DEGREE 57.295779513082320876798154814105
 #define TIMEOUT_10 10
 #define NO_TIMEOUT -1
-#define SDK_VERSION "1.18.2"
+#define SDK_VERSION "1.18.3"
 
 typedef unsigned int u32;
 typedef float fp32;
@@ -733,6 +733,7 @@ public:
    * @param ref_angles: reference values for joint angles, like [servo-1, ..., servo-7]
    *  1. only available if firmware_version >= 2.7.103
    *  2. if default_is_radian is true, the value of servo-1/.../servo-7 should be in radians
+   *     if default_is_radian is false, the value of servo-1/.../servo-7 should be in degrees
    * @return: see the [API Code Documentation](./xarm_api_code.md#api-code) for details.
    */
   int get_inverse_kinematics(fp32 pose[6], fp32 angles[7], bool limited = true, fp32 *ref_angles = nullptr);

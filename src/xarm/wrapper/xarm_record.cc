@@ -10,6 +10,13 @@
 
 #include "xarm/wrapper/xarm_api.h"
 
+static void _copy_traj_filename(const char* filename, char out[81])
+{
+  memset(out, 0, 81);
+  if (filename != nullptr) {
+    strncpy(out, filename, 80);
+  }
+}
 
 int XArmAPI::start_record_trajectory(void) {
   if (!is_connected()) return API_CODE::NOT_CONNECTED;
@@ -30,8 +37,10 @@ int XArmAPI::save_record_trajectory(const char* filename, float timeout) {
   if (!is_connected()) return API_CODE::NOT_CONNECTED;
   int status;
   get_trajectory_rw_status(&status);
+  char filename_buf[81] = { 0 };
+  _copy_traj_filename(filename, filename_buf);
   std::string feedback_key = _gen_feedback_key(true);
-  int ret = core->save_traj(filename, feedback_key);
+  int ret = core->save_traj(filename_buf, feedback_key);
   int trans_id = _get_feedback_transid(feedback_key);
   ret = _check_code(ret);
   if (ret == 0) {
@@ -44,8 +53,10 @@ int XArmAPI::load_trajectory(const char* filename, float timeout) {
   if (!is_connected()) return API_CODE::NOT_CONNECTED;
   int status;
   get_trajectory_rw_status(&status);
+  char filename_buf[81] = { 0 };
+  _copy_traj_filename(filename, filename_buf);
   std::string feedback_key = _gen_feedback_key(true);
-  int ret = core->load_traj(filename, feedback_key);
+  int ret = core->load_traj(filename_buf, feedback_key);
   int trans_id = _get_feedback_transid(feedback_key);
   ret = _check_code(ret);
   if (ret == 0) {

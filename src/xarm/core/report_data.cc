@@ -530,7 +530,7 @@ int XArmReportData::_flush_rich_data(unsigned char *rx_data)
     }
     if (total_num >= 494) {
       memcpy(pose_aa, pose, sizeof(float) * 3);
-      hex_to_nfp32(&data_fp[482], pose_aa, 3);
+      hex_to_nfp32(&data_fp[482], &pose_aa[3], 3);
     }
     if (total_num >= 495) {
       configuration_switch = data_fp[494];
@@ -703,7 +703,11 @@ int XArmReportData::_check_rich_data(unsigned char *rx_data)
 {
   int ret = _check_normal_data(rx_data);
   if (ret != 0) return ret;
-  if (bin8_to_32(&rx_data[4]) < 245) return -3;
+  int actual_size = bin8_to_32(rx_data);
+  int declared_size = bin8_to_32(&rx_data[4]);
+  if (actual_size < 245) return -3;
+  // transitional firmware declares 233 while actually sending 245 bytes
+  if (declared_size < 245 && declared_size != 233) return -3;
   return 0;
 }
 
@@ -806,6 +810,24 @@ int XArmReportData::_flush_rich_data(XArmReportData *report_data_ptr)
   iden_progress = report_data_ptr->iden_progress;
 
   memcpy(pose_aa, report_data_ptr->pose_aa, sizeof(float) * 6);
+
+  configuration_switch = report_data_ptr->configuration_switch;
+  is_reduced_mode = report_data_ptr->is_reduced_mode;
+  memcpy(reduced_tcp_boundary, report_data_ptr->reduced_tcp_boundary, sizeof(reduced_tcp_boundary));
+  reduced_max_tcp_speed = report_data_ptr->reduced_max_tcp_speed;
+  reduced_max_joint_spped = report_data_ptr->reduced_max_joint_spped;
+  memcpy(reduced_joint_limits, report_data_ptr->reduced_joint_limits, sizeof(reduced_joint_limits));
+  is_fence_mode = report_data_ptr->is_fence_mode;
+  is_collision_rebound = report_data_ptr->is_collision_rebound;
+  cgpio_alarm_code = report_data_ptr->cgpio_alarm_code;
+  status_switch = report_data_ptr->status_switch;
+  monitor_device_type = report_data_ptr->monitor_device_type;
+  monitor_device_state = report_data_ptr->monitor_device_state;
+  monitor_device_pos = report_data_ptr->monitor_device_pos;
+  monitor_device_speed = report_data_ptr->monitor_device_speed;
+  monitor_device_current = report_data_ptr->monitor_device_current;
+  debug_size = report_data_ptr->debug_size;
+  debug_data = report_data_ptr->debug_data;
   return ret;
 }
 

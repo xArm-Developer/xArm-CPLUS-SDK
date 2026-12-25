@@ -83,14 +83,14 @@ int XArmAPI::get_gripper_position(int *pos) {
   return xarm_gripper_error_ != 0 ? API_CODE::END_EFFECTOR_HAS_FAULT : ret;
 }
 int XArmAPI::get_gripper_position(fp32 *pos) {
-  int val;
+  int val = 0;
   int ret = get_gripper_position(&val);
   *pos = (fp32)val;
   return ret;
 }
 
 int XArmAPI::get_gripper_g2_position(int *pos) {
-  int val;
+  int val = 0;
   int ret = get_gripper_position(&val);
   float p = sin(to_radian(val / 18.28f - 8.33f)) * 110.0f + 16;
   *pos = (int)round(p);
@@ -265,6 +265,7 @@ int XArmAPI::set_gripper_position(int pos, bool wait, fp32 timeout, bool wait_mo
 int XArmAPI::set_gripper_position(int pos, int speed, bool wait, fp32 timeout, bool wait_motion)
 {
   int ret = set_gripper_speed(speed);
+  if (ret != 0) return ret;
   return set_gripper_position(pos, wait, timeout, wait_motion);
 }
 

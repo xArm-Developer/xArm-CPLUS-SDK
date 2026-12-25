@@ -187,7 +187,8 @@ int XArmAPI::set_linear_motor_back_origin(bool wait, bool auto_enable)
     ret = _wait_linear_motor_back_origin();
   }
   if (auto_enable) {
-    ret = set_linear_motor_enable(true);
+    int ret2 = set_linear_motor_enable(true);
+    if (ret == 0) ret = ret2;
   }
   return linear_motor_status.error != 0 ? API_CODE::LINEAR_MOTOR_HAS_FAULT : ret;
 }

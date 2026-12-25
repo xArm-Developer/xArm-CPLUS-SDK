@@ -422,6 +422,7 @@ int XArmAPI::get_rs485_baudrate(int *baud, std::string target) {
 
 int XArmAPI::set_rs485_use_503_port(bool use_503_port)
 {
+  if (!is_connected()) return API_CODE::NOT_CONNECTED;
   if (use_503_port) {
     if (!_is_connected_503() && _connect_503() != 0) {
       core->tgpio_set_modbus_func = std::bind(&UxbusCmdTcp::tgpio_set_modbus, core, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4, std::placeholders::_5, std::placeholders::_6, std::placeholders::_7);
@@ -437,6 +438,10 @@ int XArmAPI::set_rs485_use_503_port(bool use_503_port)
 
 int XArmAPI::set_rs485_data(unsigned char *modbus_data, int modbus_length, unsigned char *ret_data, int ret_length, unsigned char host_id, bool is_transparent_transmission, bool use_503_port) {
   if (!is_connected()) return API_CODE::NOT_CONNECTED;
+  if (modbus_data == nullptr || modbus_length <= 0 || modbus_length > 60000 || ret_length < 0 || ret_length > 60000) {
+    return API_CODE::PARAM_ERROR;
+  }
+  if (ret_data == nullptr && ret_length > 0) return API_CODE::PARAM_ERROR;
   std::vector<unsigned char> rx_data(ret_length + 1, 0);
   int ret = 0;
   if (use_503_port) {
@@ -449,7 +454,7 @@ int XArmAPI::set_rs485_data(unsigned char *modbus_data, int modbus_length, unsig
     ret = core->tgpio_set_modbus_func(modbus_data, modbus_length, rx_data.data(), (int)rx_data.size(), host_id, 0.0, is_transparent_transmission);
   }
   ret = _check_modbus_code(ret, rx_data.data());
-  memcpy(ret_data, rx_data.data() + 1, ret_length);
+  if (ret_length > 0) memcpy(ret_data, rx_data.data() + 1, ret_length);
   return ret;
 }
 

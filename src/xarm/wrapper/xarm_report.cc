@@ -421,20 +421,20 @@ void XArmAPI::_update(unsigned char *rx_data) {
     }
     if (sizeof_data >= 574) {
       is_reduced_mode = report_rich_data_ptr_->is_reduced_mode;
-      is_fence_mode = report_data_ptr_->is_fence_mode;
-      is_collision_rebound = report_data_ptr_->is_collision_rebound;
-      reduced_max_tcp_speed = report_data_ptr_->reduced_max_tcp_speed;
-      reduced_max_joint_spped = report_data_ptr_->reduced_max_joint_spped;
+      is_fence_mode = report_rich_data_ptr_->is_fence_mode;
+      is_collision_rebound = report_rich_data_ptr_->is_collision_rebound;
+      reduced_max_tcp_speed = report_rich_data_ptr_->reduced_max_tcp_speed;
+      reduced_max_joint_spped = report_rich_data_ptr_->reduced_max_joint_spped;
       memcpy(reduced_tcp_boundary, report_rich_data_ptr_->reduced_tcp_boundary, sizeof(report_rich_data_ptr_->reduced_tcp_boundary));
       memcpy(reduced_joint_limits, report_rich_data_ptr_->reduced_joint_limits, sizeof(report_rich_data_ptr_->reduced_joint_limits));
     }
     if (sizeof_data >= 587) {
-      cgpio_alarm_code = report_data_ptr_->cgpio_alarm_code;
-      monitor_device_type = report_data_ptr_->monitor_device_type;
-      monitor_device_state = report_data_ptr_->monitor_device_state;
-      monitor_device_pos = report_data_ptr_->monitor_device_pos;
-      monitor_device_speed = report_data_ptr_->monitor_device_speed;
-      monitor_device_current = report_data_ptr_->monitor_device_current;
+      cgpio_alarm_code = report_rich_data_ptr_->cgpio_alarm_code;
+      monitor_device_type = report_rich_data_ptr_->monitor_device_type;
+      monitor_device_state = report_rich_data_ptr_->monitor_device_state;
+      monitor_device_pos = report_rich_data_ptr_->monitor_device_pos;
+      monitor_device_speed = report_rich_data_ptr_->monitor_device_speed;
+      monitor_device_current = report_rich_data_ptr_->monitor_device_current;
     }
   }
 }

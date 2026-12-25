@@ -57,8 +57,8 @@ namespace XArmWrapper
         XARM_LOG_WARN("You removed the instance you are using, and the instance will be disconnected and destroyed when you successfully switch to another instance\n");
       }
       else {
-        arm->disconnect();
-        delete arm;
+        iter->second->disconnect();
+        delete iter->second;
       }
       xarm_map.erase(iter);
       return 0;
@@ -158,7 +158,7 @@ namespace XArmWrapper
     return get_instance(instance_id)->set_servo_attach(servo_id);
   }
   int __stdcall set_servo_detach(int servo_id, int instance_id) {
-    return get_instance(instance_id)->set_servo_attach(servo_id);
+    return get_instance(instance_id)->set_servo_detach(servo_id);
   }
   int __stdcall set_pause_time(fp32 sltime, int instance_id) {
     return get_instance(instance_id)->set_pause_time(sltime);

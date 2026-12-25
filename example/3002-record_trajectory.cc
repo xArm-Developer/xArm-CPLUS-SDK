@@ -35,10 +35,10 @@ int main(int argc, char **argv) {
   ret = arm->start_record_trajectory();
   printf("start_record_trajectory, ret=%d\n", ret);
   sleep_milliseconds(1000 * 20);
-  arm->stop_record_trajectory();
+  ret = arm->stop_record_trajectory();
   printf("stop_record_trajectory, ret=%d\n", ret);
   std::string filename("test.traj");
-  arm->save_record_trajectory(filename.c_str());
+  ret = arm->save_record_trajectory(filename.c_str());
   printf("save_record_trajectory, ret=%d\n", ret);
   sleep_milliseconds(1000);
 

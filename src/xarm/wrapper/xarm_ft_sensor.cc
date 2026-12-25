@@ -128,11 +128,12 @@ int XArmAPI::set_ft_sensor_load_offset(float load2[10], bool association_setting
   int ret = core->ft_sensor_cali_load(load);
   ret = _check_code(ret);
   if (ret == 0 && association_setting_tcp_load) {
-    float mass = load[0] + m;
+    float mass = load2[0] + m;
+    // note: load[] was converted to meters for the controller; the tcp load uses millimeters
     float center_of_gravity[3] = {
-      (m * x + load[0] * load[1]) / mass,
-      (m * y + load[0] * load[2]) / mass,
-      (m * z + load[0] * (32 + load[3])) / mass
+      (m * x + load2[0] * load2[1]) / mass,
+      (m * y + load2[0] * load2[2]) / mass,
+      (m * z + load2[0] * (32 + load2[3])) / mass
     };
     set_state(0);
     return set_tcp_load(mass, center_of_gravity);
